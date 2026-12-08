@@ -49,18 +49,10 @@ resource "aws_s3_bucket_acl" "artifacts_public" {
 # ==============================================================================
 # CLEAN FIX FOR PHASE 2 (After observing Test 1 Checkov failure):
 # 1. Delete `aws_s3_bucket_acl.artifacts_public` above.
-# 2. Add the `# checkov:skip=...` annotations below inside `aws_s3_bucket.artifacts`
-#    (documents why enterprise-only S3 features are out of scope for a single-region
-#    Free Tier demo bucket).
+# 2. Add skip annotations inside `aws_s3_bucket.artifacts` for out-of-scope
+#    enterprise S3 features (CKV_AWS_18, CKV_AWS_144, CKV_AWS_145, CKV2_AWS_61, CKV2_AWS_62).
 # 3. Uncomment the 3 hardening resources below and push to `main`.
 # ==============================================================================
-#
-#   # Add these annotations inside `resource "aws_s3_bucket" "artifacts"`:
-#   # checkov:skip=CKV_AWS_18:Access logging bucket omitted to stay within single-bucket demo scope
-#   # checkov:skip=CKV_AWS_144:Cross-region replication not required for single-region demo artifacts
-#   # checkov:skip=CKV_AWS_145:SSE-S3 (AES256) used instead of paid KMS CMK to stay Free Tier
-#   # checkov:skip=CKV2_AWS_61:Lifecycle configuration not required for ephemeral demo bucket
-#   # checkov:skip=CKV2_AWS_62:Event notifications not required for static artifact store
 #
 # resource "aws_s3_bucket_public_access_block" "artifacts" {
 #   bucket = aws_s3_bucket.artifacts.id
