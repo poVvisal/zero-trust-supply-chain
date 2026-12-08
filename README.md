@@ -69,19 +69,15 @@ Running an unsigned image in namespace `default`:
 ```bash
 kubectl run rogue --image=nginx:latest --namespace=default
 ```
-Kyverno intercepts the admission request and denies Pod creation (`failed to verify image ... no matching signatures`).
-
-<!-- Drop your screenshot at docs/screenshots/test2-kyverno-block.png -->
-<!-- ![Kyverno Unsigned Pod Block](docs/screenshots/test2-kyverno-block.png) -->
+Kyverno intercepts the admission request and denies Pod creation (`failed to verify cosign signatures: no signatures found`).
 
 ### Test 3 — Verified Digest Deploy & SPDX SBOM Attestation
 Applying `k8s/deployment.yaml` pinned to the signed digest (`ghcr.io/povvisal/zero-trust-supply-chain@sha256:6b0be7d80cdf31e89f9a40b1e43e603e4f9a5c8690f7d9aa26203dea6e0812c7`):
 - Kyverno verifies the OIDC `issuer`, exact workflow `subject`, and Rekor transparency log entry, admitting the Pod.
-- The non-root container starts and responds `200 OK` with `{"status":"ok","version":"1.0.0"}` on `GET /health`.
+- The non-root container starts (`1/1 Running`) and responds `200 OK` with `{"status":"ok","version":"1.0.0"}` on `GET /health`.
 - `cosign verify-attestation --type spdxjson` cryptographically verifies the attached SPDX JSON SBOM.
 
-<!-- Drop your screenshot at docs/screenshots/test3-verified-deploy.png -->
-<!-- ![Verified Digest Deploy](docs/screenshots/test3-verified-deploy.png) -->
+![Kyverno Unsigned Pod Block, Verified Digest Deploy, and Cosign SPDX Attestation Proof](docs/screenshots/test2-test3-kyverno-cosign-proof.png)
 
 ---
 
