@@ -1,0 +1,17 @@
+# Local & Terraform artifacts
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
+
+# Build & SBOM outputs
+/app/server
+sbom.spdx.json
+*.sig
+*.pem
+*.crt
+
+# OS & editor files
+.DS_Store
+Thumbs.db

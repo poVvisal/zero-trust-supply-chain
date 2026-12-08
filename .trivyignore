@@ -1,0 +1,14 @@
+# ==============================================================================
+# Trivy Risk Acceptance Policy (.trivyignore)
+# ==============================================================================
+# Every accepted CVE MUST be reviewed via PR and include:
+#   # CVE-YYYY-NNNN: Reason (false positive / unfixable / compensating control) & Expiration (YYYY-MM-DD)
+#   CVE-YYYY-NNNN
+#
+# Never add blanket ignores or omit an expiration date.
+# ==============================================================================
+
+# CVE-2023-45288: Illustrative risk-governance entry — Go HTTP/2 CONTINUATION flood
+#   mitigated in Go 1.21.9+ / 1.24+ stdlib (not exploitable in this minimal /health server).
+#   Owner: @poVvisal | Review/Expiration: 2027-06-01
+CVE-2023-45288

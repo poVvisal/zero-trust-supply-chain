@@ -1,0 +1,129 @@
+name: Zero-Trust Supply Chain Gate
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+jobs:
+  supply-chain:
+    name: IaC Gate -> Build -> SBOM -> Keyless Sign -> CVE Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ------------------------------------------------------------------
+      # 1. Shift-Left IaC Gate (Checkov)
+      # Fails the pipeline immediately if terraform/ has misconfigurations.
+      # ------------------------------------------------------------------
+      - name: IaC Shift-Left Gate (Checkov)
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: terraform/
+          framework: terraform
+          output_format: cli
+          soft_fail: false
+
+      # ------------------------------------------------------------------
+      # 2. Build & Push to GHCR, then capture immutable @sha256 digest
+      # ------------------------------------------------------------------
+      - name: Set lowercase GHCR image name
+        run: |
+          echo "IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push container image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: ./app
+          file: ./app/Dockerfile
+          push: true
+          tags: ${{ env.IMAGE_NAME }}:sha-${{ github.sha }}
+
+      - name: Export immutable image digest
+        run: |
+          DIGEST="${{ steps.build.outputs.digest }}"
+          if [ -z "$DIGEST" ]; then
+            echo "ERROR: build-push-action returned empty digest" >&2
+            exit 1
+          fi
+          echo "IMAGE_DIGEST=${IMAGE_NAME}@${DIGEST}" >> "$GITHUB_ENV"
+          echo "Captured immutable digest: ${IMAGE_NAME}@${DIGEST}"
+
+      # ------------------------------------------------------------------
+      # 3. Generate SPDX JSON SBOM against the exact pushed digest
+      # ------------------------------------------------------------------
+      - name: Install Syft
+        uses: anchore/sbom-action/download-syft@v0
+
+      - name: Generate SPDX JSON SBOM
+        run: |
+          syft "${IMAGE_DIGEST}" -o spdx-json=sbom.spdx.json
+          ls -lh sbom.spdx.json
+
+      # ------------------------------------------------------------------
+      # 4. Keyless Cosign Sign & Attest (GitHub OIDC + Fulcio + Rekor)
+      # ------------------------------------------------------------------
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Sign immutable digest and attach SPDX SBOM attestation
+        run: |
+          cosign sign --yes "${IMAGE_DIGEST}"
+          cosign attest --yes \
+            --predicate sbom.spdx.json \
+            --type spdxjson \
+            "${IMAGE_DIGEST}"
+
+      - name: Verify Cosign keyless signature (OIDC issuer & subject check)
+        run: |
+          cosign verify "${IMAGE_DIGEST}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/supply-chain.yml@refs/heads/main"
+
+      # ------------------------------------------------------------------
+      # 5. Vulnerability Gate (Trivy HIGH,CRITICAL + audited .trivyignore)
+      # ------------------------------------------------------------------
+      - name: Run Trivy CVE Gate on immutable digest
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE_DIGEST }}
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: false
+          severity: 'HIGH,CRITICAL'
+          trivyignores: '.trivyignore'
+
+      - name: Publish immutable digest to Job Summary
+        run: |
+          {
+            echo "## Zero-Trust Supply Chain Gate — Verified Artifact"
+            echo ""
+            echo "- **Immutable Digest:** \`${IMAGE_DIGEST}\`"
+            echo "- **OIDC Issuer:** \`https://token.actions.githubusercontent.com\`"
+            echo "- **OIDC Subject:** \`https://github.com/${GITHUB_REPOSITORY}/.github/workflows/supply-chain.yml@refs/heads/main\`"
+            echo "- **SBOM Attestation:** SPDX JSON attached via Cosign + Rekor"
+            echo ""
+            echo "### Copy into \`k8s/deployment.yaml\`:"
+            echo "\`\`\`yaml"
+            echo "image: ${IMAGE_DIGEST}"
+            echo "\`\`\`"
+          } >> "$GITHUB_STEP_SUMMARY"
