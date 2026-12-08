@@ -26,12 +26,12 @@ variable "bucket_name" {
   default     = "povvisal-zero-trust-supply-chain-artifacts"
 }
 
-# ==============================================================================
-# PHASE 1 INTENTIONAL MISCONFIGURATION (Test 1 — Checkov Shift-Left Gate)
-# This S3 bucket intentionally leaves public access unblocked, encryption
-# unconfigured, and versioning disabled so Checkov kills the CI pipeline.
-# ==============================================================================
 resource "aws_s3_bucket" "artifacts" {
+  # checkov:skip=CKV_AWS_18:Access logging bucket omitted to stay within single-bucket demo scope
+  # checkov:skip=CKV_AWS_144:Cross-region replication not required for single-region demo artifacts
+  # checkov:skip=CKV_AWS_145:SSE-S3 AES256 used instead of paid KMS CMK to stay Free Tier
+  # checkov:skip=CKV2_AWS_61:Lifecycle configuration not required for ephemeral demo bucket
+  # checkov:skip=CKV2_AWS_62:Event notifications not required for static artifact store
   bucket = var.bucket_name
 
   tags = {
@@ -41,42 +41,29 @@ resource "aws_s3_bucket" "artifacts" {
   }
 }
 
-resource "aws_s3_bucket_acl" "artifacts_public" {
+resource "aws_s3_bucket_public_access_block" "artifacts" {
   bucket = aws_s3_bucket.artifacts.id
-  acl    = "public-read"
+
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
 }
 
-# ==============================================================================
-# CLEAN FIX FOR PHASE 2 (After observing Test 1 Checkov failure):
-# 1. Delete `aws_s3_bucket_acl.artifacts_public` above.
-# 2. Add skip annotations inside `aws_s3_bucket.artifacts` for out-of-scope
-#    enterprise S3 features (CKV_AWS_18, CKV_AWS_144, CKV_AWS_145, CKV2_AWS_61, CKV2_AWS_62).
-# 3. Uncomment the 3 hardening resources below and push to `main`.
-# ==============================================================================
-#
-# resource "aws_s3_bucket_public_access_block" "artifacts" {
-#   bucket = aws_s3_bucket.artifacts.id
-#
-#   block_public_acls       = true
-#   block_public_policy     = true
-#   ignore_public_acls      = true
-#   restrict_public_buckets = true
-# }
-#
-# resource "aws_s3_bucket_server_side_encryption_configuration" "artifacts" {
-#   bucket = aws_s3_bucket.artifacts.id
-#
-#   rule {
-#     apply_server_side_encryption_by_default {
-#       sse_algorithm = "AES256"
-#     }
-#   }
-# }
-#
-# resource "aws_s3_bucket_versioning" "artifacts" {
-#   bucket = aws_s3_bucket.artifacts.id
-#
-#   versioning_configuration {
-#     status = "Enabled"
-#   }
-# }
+resource "aws_s3_bucket_server_side_encryption_configuration" "artifacts" {
+  bucket = aws_s3_bucket.artifacts.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_versioning" "artifacts" {
+  bucket = aws_s3_bucket.artifacts.id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
