@@ -120,6 +120,7 @@ flowchart LR
 | Spike / Topic | Key Discovery or Constraint | Dead End Avoided (Do Not Retry) |
 | :--- | :--- | :--- |
 | `Phase 2 — trivy-action tag` | `aquasecurity/trivy-action` tags `0.0.1`–`0.34.2` were removed after the March 2026 supply-chain tag compromise; safe releases start at `0.35.0+` (no `v` prefix). | Do not use `trivy-action@0.28.0` or any `<0.35.0` tag. |
+| `Phase 2 — checkov-action hang` | `bridgecrewio/checkov-action@v12` (Docker container `checkov:3.4.14`) hangs 3m+ on GitHub runners; installing via `pip` and running `checkov -d terraform/ --framework terraform --compact` finishes in ~20s. | Do not use `bridgecrewio/checkov-action@v12` Docker action. |
 
 ### Session & Decision Log
 | Date | Completed | Blockers / Findings | Decisions Made |
