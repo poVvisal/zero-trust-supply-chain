@@ -6,10 +6,10 @@ OIDC_ISSUER="https://token.actions.githubusercontent.com"
 OIDC_SUBJECT="https://github.com/poVvisal/zero-trust-supply-chain/.github/workflows/supply-chain.yml@refs/heads/main"
 
 echo "=================================================================="
-echo " STEP 1: Apply Kyverno ClusterPolicy (Enforce in default namespace)"
+echo " STEP 1: Apply Kyverno ImageValidatingPolicy (Deny in default namespace)"
 echo "=================================================================="
 kubectl apply -f k8s/kyverno-policy.yaml
-kubectl get clusterpolicy verify-zero-trust-supply-chain
+kubectl get imagevalidatingpolicy verify-zero-trust-supply-chain
 
 echo ""
 echo "=================================================================="
