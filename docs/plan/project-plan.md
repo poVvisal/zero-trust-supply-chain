@@ -119,7 +119,7 @@ flowchart LR
 ### Spike Findings & Dead-Ends Log
 | Spike / Topic | Key Discovery or Constraint | Dead End Avoided (Do Not Retry) |
 | :--- | :--- | :--- |
-| *(Pending execution)* | — | — |
+| `Phase 2 — trivy-action tag` | `aquasecurity/trivy-action` tags `0.0.1`–`0.34.2` were removed after the March 2026 supply-chain tag compromise; safe releases start at `0.35.0+` (no `v` prefix). | Do not use `trivy-action@0.28.0` or any `<0.35.0` tag. |
 
 ### Session & Decision Log
 | Date | Completed | Blockers / Findings | Decisions Made |

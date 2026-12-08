@@ -103,7 +103,7 @@ jobs:
       # 5. Vulnerability Gate (Trivy HIGH,CRITICAL + audited .trivyignore)
       # ------------------------------------------------------------------
       - name: Run Trivy CVE Gate on immutable digest
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@0.35.0
         with:
           image-ref: ${{ env.IMAGE_DIGEST }}
           format: 'table'
